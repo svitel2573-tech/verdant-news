@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdant — Новости</title>
+<meta name="description" content="Новости лаунчера Verdant и Minecraft-сборок.">
+<link rel="icon" href="assets/img/logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" id="bg" aria-hidden="true">
+  <div class="slide"></div>
+  <div class="slide"></div>
+  <div class="slide"></div>
+  <div class="shade"></div>
+</div>
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="index.html">
+      <span class="logo"><img src="assets/img/logo.png" alt=""></span>
+      <span class="bname">Verdant</span>
+      <span class="btag">НОВОСТИ</span>
+    </a>
+    <nav>
+      <a class="btn btn-ghost btn-sm" href="admin.html">Редактор</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-kicker">ОСЕННИЙ ВЫПУСК</div>
+      <h1>Новости Verdant</h1>
+      <p>Обновления лаунчера, починенные баги и всё, что нового происходит в сборках.</p>
+    </section>
+
+    <div class="updated" id="updated"></div>
+    <section class="list" id="list" aria-live="polite"></section>
+  </main>
+
+  <footer>Verdant Launcher <span>·</span> осень 2026</footer>
+</div>
+
+<script>
+const BG = ['assets/bg/bg1.jpg', 'assets/bg/bg2.jpg', 'assets/bg/bg3.jpg', 'assets/bg/bg4.jpg'];
+(function slideshow() {
+  const slides = Array.from(document.querySelectorAll('#bg .slide'));
+  if (!slides.length) return;
+  let next = 0;
+  const show = () => {
+    const idx = next % slides.length;
+    const el = slides[idx];
+    el.style.backgroundImage = 'url("' + BG[next % BG.length] + '")';
+    next++;
+    slides.forEach((s, i) => { if (i !== idx) s.classList.remove('on'); });
+    el.classList.add('on');
+  };
+  show();
+  setInterval(() => { if (!document.hidden) show(); }, 11000);
+})();
+
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+function fmtDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return '';
+  return parseInt(m[3], 10) + ' ' + (MONTHS[parseInt(m[2], 10) - 1] || '') + ' ' + m[1];
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function sortItems(items) {
+  return items.slice().sort((a, b) => (b.pinned - a.pinned) || String(b.date).localeCompare(String(a.date)));
+}
+function cardHtml(it) {
+  const paras = String(it.text || '').split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
+  const img = it.image ? '<img class="pic" src="' + esc(it.image) + '" alt="" loading="lazy">' : '';
+  return '<article class="card' + (it.pinned ? ' pinned' : '') + '">' +
+    '<div class="card-meta">' +
+      (it.tag ? '<span class="tag">' + esc(it.tag) + '</span>' : '') +
+      '<span class="date">' + esc(fmtDate(it.date)) + '</span>' +
+      (it.pinned ? '<span class="pin">ЗАКРЕПЛЕНО</span>' : '') +
+    '</div>' +
+    '<h2>' + esc(it.title) + '</h2>' + img +
+    '<div class="body">' + paras + '</div>' +
+  '</article>';
+}
+async function load() {
+  const list = document.getElementById('list');
+  const upd = document.getElementById('updated');
+  try {
+    const res = await fetch('news.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const items = sortItems(Array.isArray(data.items) ? data.items : []);
+    list.innerHTML = items.length ? items.map(cardHtml).join('') : '<div class="empty">Пока новостей нет.</div>';
+    if (data.updatedAt) {
+      const d = new Date(data.updatedAt);
+      upd.textContent = 'Обновлено ' + d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) + ' в ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+  } catch (e) {
+    list.innerHTML = '<div class="empty">Не удалось загрузить новости. Попробуй обновить страницу чуть позже.</div>';
+  }
+}
+load();
+</script>
+</body>
+</html>
